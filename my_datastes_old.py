@@ -2,6 +2,8 @@ import torch
 import torch.utils.data as Data
 import numpy as np
 
+# DEPRECATED: retained for Stage-A cleanup only. Main pipeline uses my_datastes.py.
+
 
 class MyDataSet(Data.Dataset):
     """自定义数据集函数"""

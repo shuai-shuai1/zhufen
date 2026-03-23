@@ -3,6 +3,9 @@ import time
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+
+# DEPRECATED (Stage-A): UHD/main.py is kept for exploratory visualization experiments.
+# The production two-stage training path now uses precluster/ + tcn_pos_all_precluster.py.
 import umap
 from sklearn.preprocessing import RobustScaler
 from data_generation import RadarSignalGenerator

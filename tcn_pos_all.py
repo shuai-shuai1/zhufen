@@ -48,6 +48,7 @@ parser.add_argument('--dp', type=float, default=0.5, help='drop out')
 parser.add_argument('--hard', type=int, default=80, help='hard ratio (%) for mask')
 parser.add_argument('--rg', type=int, default=1, help='re-gen data epoch')
 parser.add_argument('--max_epoch', type=int, default=400, help='max train epoch')
+parser.add_argument('--scheduler_step_size', type=int, default=50, help='StepLR step size (explicit, decoupled from batch_size)')
 parser.add_argument('--mix_test', action='store_true', default=False, help='是否混入测试集训练')
 
 # 对照、消融实验的一些参数
@@ -157,7 +158,11 @@ if parser_args.model == 'modernTCN':
     # < 200 e 0.0005
     # < 250 e 0.00025
     # < 300 e 0.000125
-    lr_scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=50 // (BATCH_SIZE // 50), gamma=0.5)
+    lr_scheduler = torch.optim.lr_scheduler.StepLR(
+        optimizer,
+        step_size=max(1, int(parser_args.scheduler_step_size)),
+        gamma=0.5,
+    )
 
 
 elif parser_args.model == 'Transformer':
@@ -495,5 +500,4 @@ with torch.no_grad():
 # %%
 # 释放显卡内存
 torch.cuda.empty_cache()
-
 

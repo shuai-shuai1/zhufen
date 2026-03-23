@@ -260,7 +260,8 @@ def merge_kernel(self):
 
 ```
 2nd-EBDSC-main/
-├── tcn_pos_all.py          # 主训练脚本
+├── tcn_pos_all_precluster.py # 主训练脚本（新版：支持baseline/domain_adapt/two_stage）
+├── tcn_pos_all.py          # 兼容旧版训练脚本（legacy）
 ├── ModernTCN.py            # ModernTCN模型定义
 ├── my_datastes.py          # 数据集类 + WVE嵌入
 ├── mix_data_pos_all.py     # 数据混合生成
@@ -372,7 +373,7 @@ ModernTCNnew
 | `ffn_ratio` | 2 | FFN扩展比例 |
 | `head_dropout` | 0.5 | 分类头dropout |
 
-### 4.5 训练模块 (`tcn_pos_all.py`)
+### 4.5 训练模块 (`tcn_pos_all_precluster.py` / `tcn_pos_all.py`)
 
 **训练流程**:
 
@@ -565,13 +566,13 @@ pip install -r requirements.txt
 ### 8.3 训练
 
 ```bash
-python tcn_pos_all.py --cuda 0 --batch_size 50 --num_layers 24 --hard 80
+python tcn_pos_all_precluster.py --mode baseline --cuda 0 --auto_profile_fallback
 ```
 
 ### 8.4 测试
 
 ```bash
-python model_test.py
+python run_three_core_baselines.py --cuda 0 --max_epoch 100
 ```
 
 ---

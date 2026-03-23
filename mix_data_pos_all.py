@@ -8,12 +8,34 @@ import pandas as pd
 from typing import List, Tuple
 from joblib import Parallel, delayed
 import random
+from pathlib import Path
 
 
 TAG_LEN = 12
 WINDOW_SIZE = 1024
 DROP_SIG_RATIO = 0.99
 DATA_NAME = f'PosAll'
+
+
+def _resolve_dataset_dirs() -> tuple[Path, Path]:
+    candidates = [
+        Path.cwd() / "2nd",
+        Path(__file__).resolve().parent / "2nd",
+        Path(__file__).resolve().parent.parent / "2nd",
+        Path.cwd(),
+        Path(__file__).resolve().parent,
+    ]
+    for base in candidates:
+        train_dir = base / "训练数据集"
+        valid_dir = base / "验证数据集"
+        if train_dir.exists() and valid_dir.exists():
+            return train_dir, valid_dir
+    raise FileNotFoundError(
+        "Cannot find dataset directories. Expected paths like '2nd/训练数据集' and '2nd/验证数据集'."
+    )
+
+
+TRAIN_DATA_DIR, VALID_DATA_DIR = _resolve_dataset_dirs()
 
 
 def read_txt(filepath):
@@ -35,12 +57,12 @@ def read_txt(filepath):
 
 # 并行读取训练数据集
 def read_train_data(file_index):
-    return read_txt(f"../训练数据集/信号类型{file_index+1}训练集.txt")
+    return read_txt(str(TRAIN_DATA_DIR / f"信号类型{file_index+1}训练集.txt"))
 
 
 # 并行创建验证数据集
 def read_test_data(file_index):
-    return read_txt(f"../验证数据集/验证集{file_index+1}.txt")
+    return read_txt(str(VALID_DATA_DIR / f"验证集{file_index+1}.txt"))
 
 
 def read_dfs() -> Tuple[List[pd.DataFrame], List[pd.DataFrame]]:
@@ -193,7 +215,7 @@ def to_dict(df: pd.DataFrame, reshap=False, noise=1., noise_snr=np.inf, if_pri=F
     d_2["PA"] = (df["PA"])
 
     # * DOA
-    d_2["DOA"] = (df["TOA"])
+    d_2["DOA"] = (df["DOA"])
 
     # * TAG
     d_tag["TAG"] = df["TAG"].astype(np.int32)
@@ -286,4 +308,45 @@ def target_domain_data_gen(df: pd.DataFrame, size_1: int, size_2: int, n_jobs: i
     for result in mixed_results:
         mix_windows.extend(result)
 
+    return mix_windows
+
+
+def _gen_domain_adaptive_job(df_list: List[pd.DataFrame], size_2: int, difficulty: str = "mixed"):
+    from domain_adaptive import DomainAdaptiveAugmentor
+
+    augmentor = DomainAdaptiveAugmentor(
+        target_snr=5.0,
+        error_ratio=0.05,
+        loss_rate_range=(0.05, 0.15),
+        n_signals_range=(4, 12),
+    )
+    mixed_windows = []
+    for _ in range(size_2):
+        mixed_df = augmentor.augment_training_data(df_list, difficulty=difficulty)
+        if len(mixed_df) < WINDOW_SIZE:
+            continue
+        start = random.randint(0, len(mixed_df) - WINDOW_SIZE)
+        m2, m3 = to_dict(mixed_df.iloc[start : start + WINDOW_SIZE], reshap=False)
+        mixed_windows.append([m2, m3])
+    return mixed_windows
+
+
+def mix_data_gen_domain_adaptive(
+    df_list: List[pd.DataFrame],
+    size_1: int,
+    size_2: int,
+    n_jobs: int = -1,
+    difficulty: str = "mixed",
+    use_domain_adaptive: bool = True,
+) -> List:
+    """域适应数据生成入口。"""
+    if not use_domain_adaptive:
+        return mix_data_gen(df_list, size_1, size_2, n_jobs=n_jobs, if_time_reshap=True)
+
+    mixed_results = Parallel(n_jobs=n_jobs)(
+        delayed(_gen_domain_adaptive_job)(df_list, size_2, difficulty=difficulty) for _ in range(size_1)
+    )
+    mix_windows: List = []
+    for result in mixed_results:
+        mix_windows.extend(result)
     return mix_windows

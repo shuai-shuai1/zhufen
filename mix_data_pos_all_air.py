@@ -1,3 +1,4 @@
+# DEPRECATED: retained for Stage-A cleanup only. Main pipeline uses mix_data_pos_all.py + domain_adaptive/.
 # %% [markdown]
 # # 造数据
 # 模归一化变为「大小尺度特征提取」

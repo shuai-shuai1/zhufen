@@ -281,6 +281,38 @@ class ModernTCNnew(nn.Module):  # T 在预测任务当中为预测的长度，�
                 m.merge_kernel()
 
 
+class ModernTCNwithCluster(nn.Module):
+    """
+    最小侵入式聚类融合版本：保留ModernTCN主干，仅添加聚类特征残差头。
+    """
+
+    def __init__(
+        self,
+        M: int,
+        num_classes: int,
+        cluster_feature_dim: int = 13,
+        cluster_hidden_dim: int = 64,
+        **kwargs,
+    ):
+        super().__init__()
+        self.backbone = ModernTCNnew(M=M, num_classes=num_classes, **kwargs)
+        self.cluster_fusion = nn.Sequential(
+            nn.Linear(cluster_feature_dim, cluster_hidden_dim),
+            nn.GELU(),
+            nn.Linear(cluster_hidden_dim, num_classes),
+        )
+
+    def forward(self, x: torch.Tensor, cluster_feature: torch.Tensor | None = None):
+        out = self.backbone(x)
+        if cluster_feature is not None:
+            cluster_residual = self.cluster_fusion(cluster_feature.to(out.dtype))
+            out = out + cluster_residual
+        return out
+
+    def structural_reparam(self):
+        self.backbone.structural_reparam()
+
+
 if __name__ == '__main__':
     from time import time
 

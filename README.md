@@ -105,7 +105,37 @@ f^{-1}_{\omega =1}(x) = (x + 1)/ 2
 
 ## 文件结构
 
-训练评估模型主要文件：`tcn_pos_all.py`
+训练评估模型主入口（新版）：`tcn_pos_all_precluster.py`
+
+旧入口 `tcn_pos_all.py` 仍保留用于兼容历史实验，但已进入 legacy 维护状态。
+
+## 训练入口（RTX 3060 默认档）
+
+默认配置采用：`batch_size=16`、`grad_accum_steps=3`、`num_workers=2`、`pin_memory=true`、`amp=true`。
+
+### 1) Baseline
+
+```bash
+python tcn_pos_all_precluster.py --mode baseline --cuda 0 --auto_profile_fallback
+```
+
+### 2) 仅域适应增强
+
+```bash
+python tcn_pos_all_precluster.py --mode domain_adapt --cuda 0 --auto_profile_fallback
+```
+
+### 3) 域适应 + 预分选两阶段
+
+```bash
+python tcn_pos_all_precluster.py --mode two_stage --cuda 0 --auto_profile_fallback
+```
+
+### 三组核心对比一键脚本
+
+```bash
+python run_three_core_baselines.py --cuda 0 --max_epoch 100 --execute
+```
 
 ---
 

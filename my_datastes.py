@@ -1,6 +1,7 @@
 import torch
 import torch.utils.data as Data
 import numpy as np
+import torch.nn.functional as F
 
 
 class MyDataSet(Data.Dataset):
@@ -95,3 +96,50 @@ class MyDataSet_woEmb(MyDataSet):
 
     def __init__(self, inputs, targets, hard=None, pos_d=128, f_mask=None):
         super(MyDataSet_woEmb, self).__init__(inputs, targets, hard, pos_d, False)
+
+
+class MyDataSetWithCluster(MyDataSet):
+    """包含聚类特征的增强数据集。"""
+
+    def __init__(
+        self,
+        inputs,
+        targets,
+        cluster_labels=None,
+        cluster_confidence=None,
+        hard=None,
+        pos_d=128,
+        if_emb=True,
+        f_mask=lambda x: torch.rand_like(x) * 2 - 1,
+        target_clusters: int = 12,
+    ):
+        super(MyDataSetWithCluster, self).__init__(
+            inputs=inputs,
+            targets=targets,
+            hard=hard,
+            pos_d=pos_d,
+            if_emb=if_emb,
+            f_mask=f_mask,
+        )
+        self.target_clusters = int(target_clusters)
+        self.cluster_labels = None if cluster_labels is None else torch.as_tensor(cluster_labels, dtype=torch.long)
+        self.cluster_confidence = None if cluster_confidence is None else torch.as_tensor(cluster_confidence, dtype=torch.float32)
+
+    def _encode_cluster_feature(self, labels: torch.Tensor, confidence: torch.Tensor | None) -> torch.Tensor:
+        labels = labels.view(-1).clone()
+        labels = torch.clamp(labels, min=0, max=self.target_clusters - 1)
+        onehot = F.one_hot(labels, num_classes=self.target_clusters).float()
+        if confidence is None:
+            confidence = torch.ones(labels.shape[0], dtype=torch.float32)
+        confidence = torch.clamp(confidence.view(-1).float(), 0.0, 1.0)
+        weighted = onehot * confidence.unsqueeze(-1)
+        return torch.cat([weighted, confidence.unsqueeze(-1)], dim=-1)
+
+    def __getitem__(self, idx):
+        pe, target = super(MyDataSetWithCluster, self).__getitem__(idx)
+        if self.cluster_labels is None:
+            return pe, target
+        labels = self.cluster_labels[idx]
+        confidence = None if self.cluster_confidence is None else self.cluster_confidence[idx]
+        cluster_feature = self._encode_cluster_feature(labels, confidence)
+        return pe, target, cluster_feature

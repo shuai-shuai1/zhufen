@@ -1,4 +1,11 @@
 import torch
+import warnings
+
+warnings.warn(
+    "model_test.py is deprecated. Use 'tcn_pos_all_precluster.py' for training/evaluation pipeline.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 if __name__ == '__main__':
     from time import time
